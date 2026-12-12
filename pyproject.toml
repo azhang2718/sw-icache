@@ -1,0 +1,13 @@
+[project]
+name = "sw-icache"
+version = "0.1.0"
+description = "Trace-driven simulator of a software-managed instruction cache (ELEC 425)"
+requires-python = ">=3.11"
+dependencies = ["numpy", "pandas", "matplotlib", "pyyaml"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]
