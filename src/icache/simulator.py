@@ -15,6 +15,8 @@ import numpy as np
 
 from .config import SimConfig
 from .cost import cycles
+from .bounds import cb_sequence, opt_misses
+from .hwcache import run_hw
 from .manager import CacheManager
 from .partition import Partition, partition
 from .policies import make_policy
@@ -31,7 +33,7 @@ class Result:
 
     @property
     def cycles(self) -> float:
-        return cycles(self.stats, self.cfg.block_size, self.cfg.cost)
+        return cycles(self.stats, self.cfg)
 
     def row(self) -> dict:
         r = dict(self.cfg.as_row())
@@ -53,15 +55,46 @@ def get_partition(w: Workload, B: int) -> Partition:
 
 
 def run(w: Workload, cfg: SimConfig, check: bool = False) -> Result:
+    """Simulate ``cfg`` on ``w``.  The same trace array is used for every policy."""
     t0 = time.perf_counter()
+    if cfg.policy == "hw":
+        stats = run_hw(w, cfg.sram_bytes, cfg.hw_assoc, cfg.hw_line_bytes)
+        return Result(cfg, stats, time.perf_counter() - t0)
     part = get_partition(w, cfg.block_size)
+    if cfg.policy == "opt":
+        return _run_opt(w, part, cfg, t0)
     stats = Stats()
-    mgr = CacheManager(cfg, part, make_policy(cfg.policy), stats)
+    n_slots = part.n_cache_blocks if cfg.policy == "infinite" else None
+    mgr = CacheManager(cfg, part, make_policy(cfg.policy), stats, n_slots=n_slots)
     _drive(w, part, mgr, stats, cfg, check)
     stats.distinct_blocks = len(mgr.seen)
     if check:
         mgr.check()
         stats.check()
+    return Result(cfg, stats, time.perf_counter() - t0)
+
+
+def _run_opt(w: Workload, part: Partition, cfg: SimConfig, t0: float) -> Result:
+    """Belady/OPT on the software cache's block sequence (no chaining)."""
+    if cfg.chaining:
+        raise ValueError("OPT bound is defined without chaining")
+    # Run the normal (FIFO) simulation for the transfer/instruction counts, then
+    # replace the miss counts with OPT's.
+    stats = Stats()
+    mgr = CacheManager(cfg.with_(policy="fifo"), part, make_policy("fifo"), stats)
+    _drive(w, part, mgr, stats, cfg, False)
+    seq = cb_sequence(w, part)
+    assert len(seq) == stats.transfers
+    m, e = opt_misses(seq, cfg.n_slots)
+    useful = part.cb_useful
+    stats.hits = stats.invocations - m
+    stats.misses = stats.loads = m
+    stats.evictions = e
+    stats.distinct_blocks = len(mgr.seen)
+    stats.slots_loaded = stats.words_loaded = m * cfg.block_size
+    stats.overhead_slots_loaded = 0  # not tracked for OPT
+    stats.util_samples = 0
+    stats.util_sum = 0.0
     return Result(cfg, stats, time.perf_counter() - t0)
 
 

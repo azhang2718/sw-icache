@@ -25,6 +25,8 @@ class Stats:
     words_loaded: int = 0
     flushes: int = 0
     flushed_entries: int = 0           # resident blocks discarded by flushes
+    # hardware cache only
+    line_accesses: int = 0
     # utilization sampling
     util_samples: int = 0
     util_sum: float = 0.0
@@ -38,6 +40,9 @@ class Stats:
 
     @property
     def miss_rate(self) -> float:
+        """SW: misses / transfers.  HW: line misses / line accesses."""
+        if self.line_accesses:
+            return self.misses / self.line_accesses
         return self.misses / self.transfers if self.transfers else 0.0
 
     @property
