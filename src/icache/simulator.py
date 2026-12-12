@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .config import SimConfig
-from .cost import cycles
+from .cost import breakdown, cycles
 from .bounds import cb_sequence, opt_misses
 from .hwcache import run_hw
 from .chaining import ChainingManager
@@ -32,6 +32,9 @@ class Result:
     wall_s: float = 0.0
     extra: dict = field(default_factory=dict)
 
+    def breakdown(self) -> dict:
+        return breakdown(self.stats, self.cfg)
+
     @property
     def cycles(self) -> float:
         return cycles(self.stats, self.cfg)
@@ -40,6 +43,8 @@ class Result:
         r = dict(self.cfg.as_row())
         r["key"] = self.cfg.key()
         r.update(self.stats.as_dict())
+        for k, v in breakdown(self.stats, self.cfg).items():
+            r[f"cyc_{k}"] = v
         r["cycles"] = self.cycles
         r["wall_s"] = self.wall_s
         r.update(self.extra)
