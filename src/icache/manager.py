@@ -14,12 +14,13 @@ from .stats import Stats
 
 
 class CacheManager:
-    def __init__(self, cfg: SimConfig, part: Partition, policy: ReplacementPolicy, stats: Stats) -> None:
+    def __init__(self, cfg: SimConfig, part: Partition, policy: ReplacementPolicy, stats: Stats,
+                 n_slots: int | None = None) -> None:
         self.cfg = cfg
         self.part = part
         self.policy = policy
         self.stats = stats
-        self.sram = SRAM(cfg.n_slots)
+        self.sram = SRAM(n_slots if n_slots is not None else cfg.n_slots)
         self.lut = self.sram.lut            # alias for the hot path
         self.B = cfg.block_size
         self.useful = part.cb_useful.tolist()
