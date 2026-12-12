@@ -1,0 +1,10 @@
+# Sensitivity analysis (plan 8.3).  No new simulations: results/main.csv is re-costed.
+source: main
+baseline: {sram_bytes: 4096, block_size: 16}
+families: [mixed, call_ret, branchy, phased]   # plus every real benchmark found
+factors: [0.5, 1, 2, 4]
+assumed: [mgr_miss_extra, chained_jump, unchain, flush, hw_miss]
+alternatives:
+  dram_latency: [26, 60]
+  fifo_chain_record: [12, 24]
+within_hw_threshold: 1.10      # H1: "within ~10% of hardware"

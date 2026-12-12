@@ -1,0 +1,23 @@
+# Concern #4: FIFO chaining bookkeeping (plan 8.2)
+name: fifo_chain
+target_instr: 5000000
+workloads:
+  synthetic:
+    - {gen: mixed,    seeds: [0, 1, 2, 3, 4]}
+    - {gen: call_ret, seeds: [0, 1, 2, 3, 4]}
+    - {gen: branchy,  seeds: [0, 1, 2, 3, 4]}
+    - {gen: phased,   seeds: [0, 1, 2, 3, 4]}
+  real: ["embench/*", "mibench/*"]
+grids:
+  - policy: [fifo]
+    chaining: [true]
+    block_size: [16]
+    fifo_chain_mode: [paper, unlimited]
+    fifo_slot_full: [abort, replace]
+    sram_bytes: [2048, 4096, 8192]
+  - policy: [flush]
+    chaining: [true]
+    block_size: [16]
+    sram_bytes: [2048, 4096, 8192]
+  - policy: [hw]
+    sram_bytes: [2048, 4096, 8192]

@@ -1,0 +1,12 @@
+# Single-run defaults (python -m experiments.run_one)
+sram_bytes: 4096
+block_size: 16
+policy: fifo
+chaining: true
+fifo_chain_mode: paper
+fifo_slot_full: abort
+indirect_prescreen: false
+runtime_reserved_bytes: 0
+workload: mixed
+seed: 0
+target_instr: 5000000

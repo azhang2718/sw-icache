@@ -1,0 +1,16 @@
+# Synthetic loop thrashing cliff (plan 8.4 plot 5): loop body size swept across capacity
+name: cliff
+target_instr: 2000000
+workloads:
+  synthetic:
+    - gen: loop
+      seeds: [0]
+      params:
+        body_instr: [64, 128, 192, 256, 320, 384, 448, 512, 576, 640, 704, 768, 832, 896, 960, 1024, 1152, 1280, 1536, 2048]
+grids:
+  - policy: [fifo, flush]
+    chaining: [false, true]
+    block_size: [16]
+    sram_bytes: [4096]
+  - policy: [hw]
+    sram_bytes: [4096]
