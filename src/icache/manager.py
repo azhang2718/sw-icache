@@ -34,6 +34,13 @@ class CacheManager:
     def _after_flush(self) -> None:
         pass
 
+    # ---- transfers (no chaining / prescreen in the baseline) --------------------------
+    def direct_transfer(self, src: int | None, dst: int) -> None:
+        self.invoke(src, dst)
+
+    def indirect_transfer(self, src: int | None, dst: int) -> None:
+        self.invoke(src, dst)
+
     # ---- core -------------------------------------------------------------------------
     def invoke(self, src: int | None, dst: int) -> bool:
         """Manager invocation for a transfer to ``dst``. Returns True on a hit."""

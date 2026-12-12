@@ -17,6 +17,7 @@ from .config import SimConfig
 from .cost import cycles
 from .bounds import cb_sequence, opt_misses
 from .hwcache import run_hw
+from .chaining import ChainingManager
 from .manager import CacheManager
 from .partition import Partition, partition
 from .policies import make_policy
@@ -65,7 +66,8 @@ def run(w: Workload, cfg: SimConfig, check: bool = False) -> Result:
         return _run_opt(w, part, cfg, t0)
     stats = Stats()
     n_slots = part.n_cache_blocks if cfg.policy == "infinite" else None
-    mgr = CacheManager(cfg, part, make_policy(cfg.policy), stats, n_slots=n_slots)
+    cls = ChainingManager if (cfg.chaining or cfg.indirect_prescreen) else CacheManager
+    mgr = cls(cfg, part, make_policy(cfg.policy), stats, n_slots=n_slots)
     _drive(w, part, mgr, stats, cfg, check)
     stats.distinct_blocks = len(mgr.seen)
     if check:
@@ -108,7 +110,8 @@ def _drive(w: Workload, part: Partition, mgr: CacheManager, st: Stats, cfg: SimC
     pieces = part.pieces.tolist()
     trace = np.asarray(w.trace).tolist()
 
-    invoke = mgr.invoke
+    xdir = mgr.direct_transfer
+    xind = mgr.indirect_transfer
     sample_every = cfg.util_sample_every
     next_sample = sample_every
 
@@ -125,17 +128,18 @@ def _drive(w: Workload, part: Partition, mgr: CacheManager, st: Stats, cfg: SimC
         if prev_bb < 0:
             transfers += 1
             direct += 1
-            invoke(None, cb)            # first transfer of the trace (src=None)
+            xdir(None, cb)              # first transfer of the trace (src=None): never chains
         else:
             k = kind[prev_bb]
             transfers += 1
             if k == K_RET or k == K_INDIRECT:
                 indirect += 1
+                xind(prev_last_cb, cb)  # never chained
             else:
                 direct += 1
                 if k == K_COND and ft[prev_bb] == bb:
                     inserted += 1       # not-taken path goes through an inserted jump
-            invoke(prev_last_cb, cb)
+                xdir(prev_last_cb, cb)
         # ---- execute it ----------------------------------------------------------------
         instr += n_instr[bb]
         k = kind[bb]
@@ -147,7 +151,7 @@ def _drive(w: Workload, part: Partition, mgr: CacheManager, st: Stats, cfg: SimC
             for i in range(1, p):        # inserted jumps between pieces: direct transfers
                 transfers += 1
                 direct += 1
-                invoke(cb + i - 1, cb + i)
+                xdir(cb + i - 1, cb + i)
         prev_last_cb = cb + p - 1
         prev_bb = bb
         if transfers >= next_sample:
