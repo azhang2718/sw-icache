@@ -57,7 +57,9 @@ def variant(name: str, value: float, base: CostModel = CostModel()) -> CostModel
 
 def select_baseline(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     b = cfg["baseline"]
-    fams = set(cfg.get("families", [])) | set(df.loc[df.source == "real", "family"])
+    real = set(df.loc[df.source == "real", "family"])
+    # plan 8.3: the baseline is the Embench mean; synthetic families only without real traces
+    fams = real if (real and cfg.get("prefer_real", True)) else set(cfg.get("families", []))
     d = df[df.family.isin(fams) & (df.area_scale == 1.0)]
     sw = d[d.policy.isin(["fifo", "flush"]) & (d.sram_bytes == b["sram_bytes"])]
     if "fifo_chain_mode" in sw:

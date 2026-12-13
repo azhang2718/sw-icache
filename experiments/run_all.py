@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from experiments import build_docs, plots  # noqa: E402
+from experiments import build_docs, plots, trace_table  # noqa: E402
 from experiments.run_sweep import run_sweep  # noqa: E402
 
 SWEEPS = ["main", "fifo_chain", "cliff"]
@@ -27,6 +27,8 @@ def main(argv=None) -> int:
     if not a.plots:
         for s in SWEEPS:
             run_sweep(ROOT / "configs" / "sweeps" / f"{s}.yaml", a.jobs)
+    if any((ROOT / "traces").glob("*/*/program.json")):
+        trace_table.main()
     rc = plots.main()
     print(build_docs.build())
     return rc

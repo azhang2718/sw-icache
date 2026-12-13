@@ -72,7 +72,16 @@ def load(name: str) -> pd.DataFrame | None:
 
 def families_in(df: pd.DataFrame) -> list[str]:
     fams = [f for f in FAMILIES if f in set(df.family)]
-    return fams + sorted(set(df.loc[df.source == "real", "family"]))
+    return sorted(set(df.loc[df.source == "real", "family"])) + fams
+
+
+def primary(df: pd.DataFrame) -> pd.DataFrame:
+    """Real traces are the main evidence when present (plan 5.1); else synthetic."""
+    return df[df.source == "real"] if (df.source == "real").any() else df
+
+
+def short(f: str) -> str:
+    return f.split("/", 1)[1] if "/" in f else f
 
 
 def with_slowdown(df: pd.DataFrame) -> pd.DataFrame:
@@ -97,17 +106,26 @@ def agg(df: pd.DataFrame, by: list[str], col: str) -> pd.DataFrame:
 def fig1(main: pd.DataFrame) -> None:
     sw = with_slowdown(main)
     sw = sw[sw.block_size == 16]
-    fams = ["all"] + families_in(main)
-    n = len(fams)
+    real = sorted(set(main.loc[main.source == "real", "family"]))
+    panels = []  # (title, frame, family-or-'all')
+    if real:
+        panels.append(("Embench (geo-mean)", sw[sw.source == "real"], "all"))
+    panels.append(("synthetic (geo-mean)", sw[sw.source == "synthetic"], "all"))
+    for f in ["embench/nsichneu", "embench/statemate", "embench/crc32", "embench/wikisort"]:
+        if f in real:
+            panels.append((short(f), sw, f))
+    if not real:
+        panels += [(f, sw, f) for f in families_in(main)]
+    n = len(panels)
     cols = 3
     rows = int(np.ceil(n / cols))
     fig, axes = plt.subplots(rows, cols, figsize=(10, 3.0 * rows), sharex=True, squeeze=False)
     variants = [("fifo", True, 1.0, "-", "o"), ("flush", True, 1.0, "-", "s"),
                 ("fifo", False, 1.0, "--", "o"), ("flush", False, 1.0, "--", "s"),
                 ("fifo", True, 1.25, ":", "^"), ("opt", False, 1.0, "-.", "D")]
-    for ax, fam in zip(axes.flat, fams):
+    for ax, (title, frame, fam) in zip(axes.flat, panels):
         for pol, ch, scale, ls, mk in variants:
-            d = sw[(sw.policy == pol) & (sw.chaining == ch) & (sw.area_scale == scale)]
+            d = frame[(frame.policy == pol) & (frame.chaining == ch) & (frame.area_scale == scale)]
             if d.empty:
                 continue
             a = agg(d, ["hw_equiv_bytes"], "slowdown")
@@ -117,14 +135,14 @@ def fig1(main: pd.DataFrame) -> None:
             if pol == "opt":
                 lab = "OPT bound (no chain)"
             ax.plot(x, a["gmean"], ls=ls, marker=mk, color=C[pol], label=lab)
-            if fam != "all":
+            if fam != "all" and not fam.startswith("embench/"):
                 ax.fill_between(x, a["min"], a["max"], color=C[pol], alpha=0.12, lw=0)
         ax.axhline(1.0, color=TEXT2, lw=1)
         ax.axhline(1.1, color=TEXT2, lw=0.8, ls=":")
         ax.set_xscale("log", base=2)
         ax.set_yscale("log")
         logfmt(ax)
-        ax.set_title("geo-mean of families" if fam == "all" else fam)
+        ax.set_title(title)
         ax.set_xticks([1, 2, 4, 8, 16, 32], ["1", "2", "4", "8", "16", "32"])
     for ax in axes.flat[n:]:
         ax.set_visible(False)
@@ -143,9 +161,9 @@ def fig2(main: pd.DataFrame, sram=4096) -> None:
     d = main[main.policy.isin(["fifo", "flush"]) & (main.block_size == 16) & (main.sram_bytes == sram)
              & (main.area_scale == 1.0)].copy()
     d["inv_pki"] = 1000 * d.invocations / d.instr_executed
-    fams = families_in(main)
+    fams = families_in(primary(main))
     bars = [("fifo", False), ("fifo", True), ("flush", False), ("flush", True)]
-    fig, ax = plt.subplots(figsize=(8, 3.2))
+    fig, ax = plt.subplots(figsize=(max(8, 0.55 * len(fams) + 2), 3.4))
     w = 0.2
     for i, (pol, ch) in enumerate(bars):
         vals, lo, hi = [], [], []
@@ -161,7 +179,8 @@ def fig2(main: pd.DataFrame, sram=4096) -> None:
                label=f"{POLICY_LABEL[pol]} {'with' if ch else 'without'} chaining")
     ax.set_yscale("log")
     logfmt(ax)
-    ax.set_xticks(range(len(fams)), fams)
+    ax.set_xticks(range(len(fams)), [short(f) for f in fams], rotation=40 if len(fams) > 6 else 0,
+                  ha="right" if len(fams) > 6 else "center")
     ax.set_ylabel("manager invocations / 1K instr")
     ax.legend(ncol=2, loc="upper center", bbox_to_anchor=(0.5, 1.28))
     ax.set_title(f"Fig. 2  Manager invocations with and without chaining ({sram // 1024} KB, B = 16)",
@@ -183,9 +202,14 @@ def _fig3_row(fc, sram, ax, ax2, fams, legend):
                             "FIFO " + d.fifo_chain_mode.astype(str) + np.where(
                                 d.fifo_chain_mode == "paper", "/" + d.fifo_slot_full.astype(str), ""))
     order = ["FIFO paper/abort", "FIFO paper/replace", "FIFO unlimited", "Flush"]
-    short = {"FIFO paper/abort": "abort", "FIFO paper/replace": "replace",
+    tag = {"FIFO paper/abort": "abort", "FIFO paper/replace": "replace",
              "FIFO unlimited": "unlim.", "Flush": "Flush"}
     w = 0.2
+    tot = d.assign(t=d.cycles / d.hw).groupby(["family", "variant"]).t.mean().groupby("family").max()
+    tops = sorted(tot.values)
+    cap = None
+    if len(tops) > 2 and tops[-1] > 3 * tops[-2]:      # one outlier would flatten everything else
+        cap = tops[-2] * 1.35
     for vi, v in enumerate(order):
         dd = d[d.variant == v]
         bottom = np.zeros(len(fams))
@@ -197,10 +221,15 @@ def _fig3_row(fc, sram, ax, ax2, fams, legend):
                    label=lab if (vi == 0 and legend) else None)
             bottom += vals
         for xi, b in zip(x, bottom):
-            ax.text(xi, b, short[v], ha="center", va="bottom", fontsize=6, color=TEXT2, rotation=90)
-    ax.set_xticks(range(len(fams)), fams)
+            if cap is not None and b > cap:
+                ax.text(xi, cap, f"{b:.0f}x", ha="center", va="bottom", fontsize=6, color=TEXT,
+                        rotation=90, fontweight="bold")
+            else:
+                ax.text(xi, b, tag[v], ha="center", va="bottom", fontsize=6, color=TEXT2, rotation=90)
+    rot = 40 if len(fams) > 6 else 0
+    ax.set_xticks(range(len(fams)), [short(f) for f in fams], rotation=rot, ha="right" if rot else "center")
     ax.set_ylabel("cycles / HW cycles")
-    ax.set_ylim(0, ax.get_ylim()[1] * 1.12)
+    ax.set_ylim(0, (cap * 1.15) if cap is not None else ax.get_ylim()[1] * 1.12)
     ax.set_title(f"{sram // 1024} KB: cycle breakdown (chaining on, B = 16)", loc="left")
     x = np.arange(len(fams))
     for off, v, col, alpha, hatch in [(-0.27, "FIFO paper/abort", C["fifo"], 1, None),
@@ -209,16 +238,18 @@ def _fig3_row(fc, sram, ax, ax2, fams, legend):
         dd = d[d.variant == v]
         ax2.bar(x + off, [dd[dd.family == f].chain_coverage.mean() for f in fams], 0.26, color=col,
                 alpha=alpha, hatch=hatch, edgecolor="white", label=v if legend else None)
-    ax2.set_xticks(x, fams, rotation=30)
+    ax2.set_xticks(x, [short(f) for f in fams], rotation=60 if len(fams) > 6 else 30, ha="right")
     ax2.set_ylabel("chained / direct transfers")
     ax2.set_ylim(0, 1)
     ax2.set_title(f"{sram // 1024} KB: chain coverage", loc="left")
 
 
 def fig3(fc: pd.DataFrame, sizes=(4096, 32768)) -> None:
+    fc = primary(fc)
     fams = families_in(fc)
     sizes = [s for s in sizes if s in set(fc.sram_bytes)]
-    fig, axes = plt.subplots(len(sizes), 2, figsize=(11, 3.3 * len(sizes)),
+    wide = len(fams) > 6
+    fig, axes = plt.subplots(len(sizes), 2, figsize=(16 if wide else 11, 3.6 * len(sizes)),
                              gridspec_kw={"width_ratios": [3, 1.3]}, squeeze=False)
     for i, s in enumerate(sizes):
         _fig3_row(fc, s, axes[i, 0], axes[i, 1], fams, legend=(i == 0))
@@ -231,7 +262,7 @@ def fig3(fc: pd.DataFrame, sizes=(4096, 32768)) -> None:
 
 
 def fig4(main: pd.DataFrame) -> None:
-    sw = with_slowdown(main)
+    sw = with_slowdown(primary(main))
     sw = sw[(sw.area_scale == 1.0) & sw.policy.isin(["fifo", "flush"]) & (sw.chaining == True)]  # noqa: E712
     fig, axes = plt.subplots(1, 3, figsize=(11, 3.2))
     sizes = [1024, 4096, 16384]
@@ -255,7 +286,8 @@ def fig4(main: pd.DataFrame) -> None:
             ax.set_yscale("log")
             logfmt(ax)
     axes[0].legend(fontsize=7, ncol=2)
-    fig.suptitle("Fig. 4  Block size at equal SRAM bytes (chaining on, geo-mean of families)",
+    src = "Embench" if (main.source == "real").any() else "synthetic"
+    fig.suptitle(f"Fig. 4  Block size at equal SRAM bytes (chaining on, geo-mean over {src})",
                  fontweight="bold", y=1.02)
     fig.tight_layout()
     save(fig, "fig4_block_size")
@@ -323,7 +355,10 @@ def summary(main, fc, cl, sens_out) -> str:
     sw1 = sw[sw.area_scale == 1.0]
     lines = ["# Results summary", "",
              "Generated by `experiments/plots.py` from `results/*.csv`. "
-             "Synthetic workloads only unless real traces were captured (see README).", ""]
+             + ("Real traces: Embench-IoT on RISC-V (rv64g), captured under qemu-riscv64, 10M instructions "
+                "from `main`. Synthetic workloads (5 seeds) follow each table."
+                if (main.source == "real").any() else
+                "Synthetic workloads only (no real traces captured)."), ""]
     # H1
     b = sw1[(sw1.block_size == 16) & (sw1.chaining == True)]  # noqa: E712
     t = []
@@ -334,6 +369,12 @@ def summary(main, fc, cl, sens_out) -> str:
             best = d.groupby(["workload", "seed"]).slowdown.min()
             row.append(f"{gmean(best):.2f}")
         t.append(row)
+    real = b[b.source == "real"]
+    if len(real):
+        row = ["**Embench geo-mean**"]
+        for s in (1024, 4096, 16384, 32768):
+            row.append(f"**{gmean(real[real.sram_bytes == s].groupby('workload').slowdown.min()):.2f}**")
+        t.insert(len(set(real.family)), row)
     lines += ["## H1: slowdown vs a same-size 2-way HW cache (best SW policy, chaining, B=16)", "",
               "| family | 1 KB | 4 KB | 16 KB | 32 KB |", "|---|---|---|---|---|"]
     lines += ["| " + " | ".join(r) + " |" for r in t]
@@ -414,6 +455,18 @@ def summary(main, fc, cl, sens_out) -> str:
                              f"{r.flips_below_factor or ''} |")
         else:
             lines.append("- none")
+    tt = RESULTS / "traces.csv"
+    if tt.exists():
+        t = pd.read_csv(tt)
+        lines += ["", "## Appendix: real traces (plan 5.1)", "",
+                  "Static text includes the statically linked libc. Footprint = bytes of distinct "
+                  "basic blocks executed in the window. Startup (before `main`) is excluded from every result.", "",
+                  "| benchmark | static text KB | footprint KB | distinct blocks | instr from main | "
+                  "startup instr | avg block | ret+indirect share |", "|---|---|---|---|---|---|---|---|"]
+        for _, r in t.iterrows():
+            lines.append(f"| {short(r.benchmark)} | {r.static_text_KB} | {r.footprint_KB} | {r.distinct_blocks} | "
+                         f"{r.instr_from_main:,}{'' if r.capped else ' (full run)'} | {r.startup_instr:,} | "
+                         f"{r.avg_bb_instr} | {r.ret_or_indirect_frac} |")
     return "\n".join(lines) + "\n"
 
 
