@@ -1,0 +1,13 @@
+family,param,fifo_over_flush_at_baseline,flip_factor
+branchy,unchain,1.1762,
+branchy,flush,1.1762,11.314
+branchy,fifo_chain_record,1.1762,0.083
+call_ret,unchain,0.9894,4.757
+call_ret,flush,0.9894,0.354
+call_ret,fifo_chain_record,0.9894,1.122
+mixed,unchain,1.0841,
+mixed,flush,1.0841,6.35
+mixed,fifo_chain_record,1.0841,0.472
+phased,unchain,1.1733,
+phased,flush,1.1733,11.314
+phased,fifo_chain_record,1.1733,0.083
