@@ -6,8 +6,8 @@ mgr_miss_extra,x2,False,False,False,False,False,False
 mgr_miss_extra,x4,False,False,False,False,False,False
 chained_jump,x0.5,False,False,False,False,False,False
 chained_jump,x1,False,False,False,False,False,False
-chained_jump,x2,False,False,False,False,False,False
-chained_jump,x4,False,False,False,False,False,False
+chained_jump,x2,False,False,False,False,False,True
+chained_jump,x4,False,False,False,False,False,True
 unchain,x0.5,False,False,False,False,False,False
 unchain,x1,False,False,False,False,False,False
 unchain,x2,False,False,False,False,False,False
@@ -22,5 +22,5 @@ hw_miss,x2,False,False,False,False,False,False
 hw_miss,x4,False,False,False,False,False,False
 dram_latency,=26,False,False,False,False,False,False
 dram_latency,=60,False,False,False,False,False,False
-fifo_chain_record,=12,False,False,False,True,False,False
+fifo_chain_record,=12,False,False,False,False,False,False
 fifo_chain_record,=24,False,False,False,False,False,False

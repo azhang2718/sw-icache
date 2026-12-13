@@ -149,24 +149,42 @@ trace-pipeline acceptance test on a hand-written RISC-V program.
 
 ## Real traces (plan 5.1)
 
-The pipeline is implemented and tested against a hand-written RISC-V program
-(`tests/fixtures/tiny.{dis,raw}`). The tests cover TB expansion through the static
-disassembly, leaders, exit-kind classification, RVC sizes, the warm-up cut at
-`main`, the 10M-instruction cap, and failing loudly on unknown log lines or
-illegal successors. QEMU user mode needs Linux, so the capture runs in Docker:
+The results use **all 19 Embench-IoT benchmarks** in the current upstream release
+(`aha-mont64 crc32 depthconv edn huffbench matmult-int md5sum nettle-aes
+nettle-sha256 nsichneu picojpeg qrduino sglib-combined slre statemate tarfind ud
+wikisort xgboost`). That release has dropped `cubic`, `minver`, `nbody` and `st`
+from the plan's list and added `aha-mont64`, `depthconv`, `tarfind` and `xgboost`.
+
+Pipeline, run in an Ubuntu 24.04 container (`tools/trace/Dockerfile`):
+
+1. `riscv64-linux-gnu-gcc -O2 -static -march=rv64g` builds each benchmark with
+   Embench's `main.c`/`beebsc.c` and a no-op board file. Benchmark code has no
+   compressed instructions. The static glibc is rv64gc, and the pipeline handles
+   its 2-byte instructions.
+2. `qemu-riscv64 -d nochain,exec` logs every executed translation block. QEMU
+   version: **8.2.2** (written to `traces/embench/*/qemu_version.txt`).
+3. `normalize.py` expands each TB through the objdump disassembly, splits the
+   stream at leaders, cuts everything before the first entry to `main` into
+   `startup_trace.npy`, and keeps **10M instructions from `main`**.
+4. Repeat count: `GLOBAL_SCALE_FACTOR=4`, so each kernel's repeat count is
+   `LOCAL_SCALE_FACTOR × 4`. That makes every run longer than the 10M window, so
+   the steady-state loop dominates it (recorded in `traces/embench/BUILD_INFO.txt`).
+
+Reproduce it (Docker or [Colima](https://github.com/abiosoft/colima) on a Mac):
 
 ```bash
-make traces     # docker build + build Embench-IoT for rv64g + qemu-riscv64 -d nochain,exec + normalize
+make traces     # docker build + clone Embench + build + capture + normalize
 make all        # traces/embench/* are picked up by the sweeps automatically
 ```
 
-Pin the QEMU version: `capture.sh` writes `qemu_version.txt` next to each trace.
-**The results in `results/` and on the project page currently come from the
-synthetic workloads only**: the machine these results were produced on had no
-Linux/QEMU environment. The synthetic workloads are listed below.
+The pipeline's acceptance test is a hand-written RISC-V program
+(`tests/fixtures/tiny.{dis,raw}`). It covers TB expansion, leaders, exit-kind
+classification, RVC sizes, the warm-up cut, the cap, and failing loudly on unknown
+log lines or illegal successors.
 
 ## Synthetic workloads (plan 5.2)
 
+Secondary evidence, used for unit tests and controlled explanations such as the thrashing cliff.
 Structured programs (straight-line code, loops, if/else, direct and indirect
 calls) are compiled to a CFG and executed, so every trace follows legal edges:
 `sequential`, `loop` (body size swept for the thrashing cliff), `branchy`,
@@ -178,7 +196,7 @@ of about 25 KB).
 
 1. **No pipeline timing in either model.** There are no branch penalties or fetch stalls in either model. Comparisons are fair, but absolute cycle counts are not real execution times.
 2. **Placement differs.** The software cache is fully associative. The HW cache is 2-way and indexed by address, so it gets layout-dependent conflict misses. That difference is part of what is being compared.
-3. **Our binaries aren't the paper's.** We compare **trends**, not numbers. The current results use synthetic workloads until real Embench traces are captured.
+3. **Our binaries aren't the paper's.** Our traces come from RISC-V GCC builds of Embench, not the paper's Raw binaries of MediaBench/SPEC. Block lengths, call frequency and code size all differ, so we compare **trends**, not numbers. The traces also include the libc code that `main` calls (e.g. `memcpy`).
 4. **Some cost constants are assumed.** These are the unchain, flush, chained-jump and HW miss costs, and the software miss overhead. §8.3 / Fig. 6 shows which conclusions hold or flip as they vary.
 5. **Trace window.** Real traces are capped at 10M instructions from `main`, with startup excluded. Synthetic traces run 5M instructions.
 6. **One input per benchmark.** Real traces are deterministic, so seed-to-seed variation is only shown for the synthetic workloads (5 seeds).

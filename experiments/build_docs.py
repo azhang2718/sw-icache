@@ -157,12 +157,13 @@ def build() -> Path:
 I-cache. It studies FIFO vs. Flush replacement, chaining (including what FIFO pays to record and undo
 chains), cache capacity and block size, using a cycle model built from the papers' numbers plus a
 sensitivity analysis.</p>
-<p class="note">The results on this page come from the synthetic workloads (5 seeds each). The
-real-trace pipeline (Embench-IoT on RISC-V, captured under QEMU) is implemented and tested, and its
-traces are picked up automatically once captured. We compare <em>trends</em> with [1]/[2], not
+<p class="note">Main evidence: all 19 Embench-IoT benchmarks, compiled for RISC-V (rv64g) and
+traced under QEMU, 10M instructions from <code>main</code>. Synthetic workloads (5 seeds each) are
+secondary and are used for controlled explanations. We compare <em>trends</em> with [1]/[2], not
 absolute numbers.</p>
 {readme_section("How it works")}
 </section>
+<section id="traces"><h2>Real traces</h2>{readme_section("Real traces (plan 5.1)")}</section>
 <section id="figures"><h2>Figures</h2>
 {''.join(figs_html) or '<p>Run <code>make all</code> to generate figures.</p>'}
 </section>
