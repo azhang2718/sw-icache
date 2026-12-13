@@ -7,3 +7,4 @@ traces/*
 results/sweep.log
 *.egg-info/
 .DS_Store
+third_party/

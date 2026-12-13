@@ -155,11 +155,21 @@ class Normalizer:
 
     # ---- main driver ------------------------------------------------------------------
     def run(self, log: Path, start_pc: int | None, max_instr: int) -> dict:
-        # pass 1: every TB start is a (dynamic) leader
+        # pass 1: every TB start is a (dynamic) leader.  Stop once we are safely
+        # past the instruction cap (TB expansion needs no leaders), so a long run's
+        # log is never read in full.
         n_tbs = 0
+        seen_main = start_pc is None
+        counted = 0
         for pc in iter_tb_pcs(log):
             self.leaders.add(pc)
             n_tbs += 1
+            if not seen_main and pc == start_pc:
+                seen_main = True
+            if seen_main:
+                counted += len(self.expand_tb(pc))
+                if counted > max_instr + 4 * MAX_TB_INSNS:
+                    break
         if start_pc is not None:
             self.leaders.add(start_pc)
         self.build_blocks()
