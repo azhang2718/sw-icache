@@ -1,6 +1,6 @@
 PY ?= .venv/bin/python
 
-.PHONY: setup test all plots docs sensitivity trace-image traces clean
+.PHONY: setup test all plots sensitivity trace-image traces clean
 
 setup:
 	python3 -m venv .venv && $(PY) -m pip install -r requirements.txt
@@ -13,9 +13,6 @@ all:            ## every sweep + sensitivity + figures (resumable)
 
 plots:          ## regenerate figures, table and summary from results/*.csv only
 	$(PY) -m experiments.run_all --plots
-
-docs:           ## rebuild the GitHub Pages site in docs/
-	$(PY) -m experiments.build_docs
 
 sensitivity:
 	$(PY) -m experiments.sensitivity
