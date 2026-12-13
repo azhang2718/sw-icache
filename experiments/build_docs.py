@@ -13,25 +13,28 @@ RESULTS = ROOT / "results"
 DOCS = ROOT / "docs"
 
 FIGS = [
-    ("fig1_slowdown_vs_capacity", "Slowdown vs. hardware across capacity",
-     "Cycles relative to a same-size 2-way hardware I-cache (B = 16), with chaining on (solid) "
-     "and off (dashed). The dotted FIFO line gives the software cache 25% more SRAM, which is "
-     "[1]'s equal-area comparison. The OPT line is Belady's bound without chaining. Shaded bands "
-     "span the 5 seeds. The thin dotted line marks the \"within 10%\" target."),
-    ("fig2_invocations", "Chaining removes most manager invocations",
-     "Manager invocations per 1K instructions at 4 KB, B = 16, on a log scale (H2)."),
-    ("fig3_fifo_chain_breakdown", "Where FIFO's chaining overhead goes",
-     "The left panel shows the cycle breakdown relative to hardware for FIFO "
-     "(paper mode with abort or replace, and the idealized unlimited back-pointer map) and for Flush, "
-     "all with chaining. The right panel shows chain coverage (H3, H4)."),
-    ("fig4_block_size", "Block size at equal SRAM bytes",
-     "Slowdown, miss rate and padding overhead for B = 8 / 16 / 32 (H5)."),
-    ("fig5_cliff", "Loop thrashing cliff",
-     "A single loop whose body is swept across the cache's capacity. Padding means the software "
-     "cache falls off its cliff well before the hardware cache does."),
-    ("fig6_sensitivity", "Sensitivity of the conclusions",
-     "Each bar is the range of a tracked conclusion as one cost constant varies (×0.5 to ×4, or "
-     "between the alternative values). Red dotted lines mark where a conclusion would flip."),
+    ("fig1_slowdown_vs_capacity", "Chaining is what makes the software cache viable",
+     "Slowdown relative to a same-size 2-way hardware I-cache (B = 16), FIFO (blue circles) and "
+     "Flush (vermillion squares), chaining on (solid, filled) and off (dashed, open). (a) Embench "
+     "geo-mean over 19 benchmarks, with the median of Flush + chain dotted: the rise at 32 KB is "
+     "nsichneu alone. (b)-(d) A loop kernel reaches hardware speed; a return-heavy kernel stalls at "
+     "2.8x because returns cannot be chained; nsichneu's 2.2-instruction blocks are mostly padding."),
+    ("fig2_manager_calls", "Chaining removes 1-4 orders of magnitude of manager calls",
+     "Manager calls per 1K instructions for FIFO without (open) and with (filled) chaining, 4 KB, "
+     "B = 16, sorted by reduction. Vermillion ticks: Flush + chain. Small reductions are explained "
+     "by returns or by thrashing (chain coverage < 0.2)."),
+    ("fig3_fifo_chain_overhead", "Where FIFO's single back-pointer slot costs cycles",
+     "Cycle breakdown relative to hardware at 4 KB, B = 16, chaining on, for the 8 benchmarks where "
+     "FIFO (1 slot) costs > 1.02x FIFO (unlimited) or > 1.05x Flush. \"cov.\" is the fraction of "
+     "direct transfers that ran chained. On ud FIFO pays 2.2x; on nsichneu and nettle-sha256 the "
+     "extra cost is bookkeeping for chains that are never used."),
+    ("fig4_block_size", "Most of every cache block is padding",
+     "(a) Embench geo-mean slowdown of the better policy with chaining vs. block size at 1, 4 and "
+     "16 KB (light = small). (b) What a loaded slot holds at 4 KB. B = 8 and B = 16 tie; B = 32 loses."),
+    ("fig5_loop_cliff", "The software cache's cliff comes at ~40% of nominal capacity",
+     "Cycles per useful instruction for one loop of growing size, 4 KB SRAM (1024 slots), B = 16. "
+     "Padding leaves ~433 useful instructions of effective capacity (dashed); the hardware cache "
+     "degrades only past 1024, and gradually."),
 ]
 
 CSS = """

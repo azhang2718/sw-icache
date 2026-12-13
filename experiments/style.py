@@ -1,4 +1,4 @@
-"""Shared publication style for the IEEE two-column paper (figure spec, section 1).
+"""Shared figure style for the IEEE two-column paper.
 
 Figure size = printed size: single column 3.5 in, double column 7.16 in.
 Fonts: Times (serif) to match the body text; axis labels 8 pt, ticks/legend/annotations 7 pt,
@@ -15,7 +15,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter, NullLocator  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "results" / "figures_pub"
+OUT = ROOT / "results" / "figures"
 
 SINGLE = 3.5
 DOUBLE = 7.16
