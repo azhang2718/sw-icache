@@ -4,6 +4,6 @@ __pycache__/
 .pytest_cache/
 traces/*
 !traces/.gitkeep
-results/
+results/sweep.log
 *.egg-info/
 .DS_Store
