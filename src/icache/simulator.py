@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .config import SimConfig
-from .cost import breakdown, cycles
+from .cost import HW_CATEGORIES, SW_CATEGORIES, breakdown, cycles
 from .bounds import cb_sequence, opt_misses
 from .hwcache import run_hw
 from .chaining import ChainingManager
@@ -43,8 +43,9 @@ class Result:
         r = dict(self.cfg.as_row())
         r["key"] = self.cfg.key()
         r.update(self.stats.as_dict())
-        for k, v in breakdown(self.stats, self.cfg).items():
-            r[f"cyc_{k}"] = v
+        b = breakdown(self.stats, self.cfg)
+        for k in dict.fromkeys(SW_CATEGORIES + HW_CATEGORIES):   # fixed schema for every policy
+            r[f"cyc_{k}"] = b.get(k, 0.0)
         r["cycles"] = self.cycles
         r["wall_s"] = self.wall_s
         r.update(self.extra)
