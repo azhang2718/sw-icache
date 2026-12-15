@@ -51,7 +51,9 @@ def real(df: pd.DataFrame) -> pd.DataFrame:
 # Fig. 1
 # =======================================================================================
 def fig1(main: pd.DataFrame) -> dict:
-    """Slowdown vs capacity. chaining: ~7-9x -> ~2x vs HW, still far from paper's ~10%."""
+    """Chaining is what makes the software cache viable: it cuts the Embench geo-mean slowdown
+    from ~7-9x to ~2x vs a same-size HW cache, but code that can't be chained (returns, very
+    short blocks) stays far from the paper's ~10% target."""
     sw = with_slowdown(real(main))
     sw = sw[(sw.block_size == 16) & (sw.area_scale == 1.0) & sw.policy.isin(["fifo", "flush"])]
     sw["kb"] = sw.hw_equiv_bytes / 1024
@@ -205,7 +207,8 @@ def h4_table(fc: pd.DataFrame) -> pd.DataFrame:
 
 
 def fig3(fc: pd.DataFrame) -> dict:
-    """FIFO chain overhead. 1-slot back-ptr mostly fine, but ud/md5sum/qrduino/sglib pay up to 2.2x."""
+    """FIFO's single back-pointer slot is harmless on most benchmarks; where it rejects many
+    chains (ud, md5sum, qrduino, sglib-combined) FIFO pays up to 2.2x more cycles and Flush wins."""
     f, hw = fifo_chain_4k(fc)
     t = h4_table(fc)
     keep = t[(t.abort_over_unlimited > 1.02) | (t.abort_over_flush > 1.05)]

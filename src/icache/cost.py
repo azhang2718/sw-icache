@@ -1,10 +1,21 @@
 """Cycle cost model (plan 3.4).
 
-Sim only counts events, cycles = linear fn of the counts -> can re-cost w/o re-running.
-ASSUMED = not in [1]/[2], swept first in sensitivity.
+The simulator only counts events; cycles are a linear function of those counts,
+computed here.  The cost model can therefore be changed (e.g. for the
+sensitivity study) without re-simulating.
 
-Notes: every executed instr (incl. inserted jmps) costs `instr`; mgr hit/miss is on top
-of that. chained xfer only adds `chained_jump - instr` (0 by default).
+Every constant has a source.  Values marked ASSUMED are not reported in [1]/[2]
+and are the first ones the sensitivity study sweeps.
+
+Accounting conventions
+----------------------
+* Every executed instruction -- useful or inserted jump -- costs ``instr``.
+  That includes the (rewritten) CFI that ends a block.
+* A manager hit/miss is charged *on top of* that instruction.
+* ``chained_jump`` is the total cost of a transfer through a patched jump; the
+  jump instruction's own cycle is already in ``exec``/``inserted``, so the
+  breakdown charges ``chained_jump - instr`` extra per chained transfer
+  (0 with the default "no extra penalty" value of 1).
 """
 from __future__ import annotations
 

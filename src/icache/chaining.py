@@ -1,14 +1,33 @@
-"""Chaining + indirect prescreen (plan 4.3-4.5).
+"""Chaining, returns/indirect jumps and indirect pre-screening (plan 4.3-4.5).
 
-Chain = patch a direct CFI to jump straight to dst's SRAM slot, skipping the mgr.
+Chaining patches a direct CFI so it jumps straight to the destination's SRAM
+slot, bypassing the manager on later executions.  Modeled the way [1]/[2]
+implement it:
 
-- Flush: chain anything resident, no tracking (flush wipes all chains anyway)
-- FIFO paper mode: old->new never needs undoing; new->old goes in dst's single
-  back-ptr slot ([2] 6.2). slot full -> abort or replace. every decision costs
-  fifo_chain_record ([1] 2.3.3)
-- FIFO unlimited: full reverse map, only to measure what the 1-slot limit costs
-- rets / indirect jumps never chain ([2] 4.1.2); prescreen keeps 3 recent
-  targets per site ([1] 2.3.3)
+**Flush** -- chain every direct transfer whose destination is resident
+(``chain_create`` cycles).  No tracking: a flush discards every chain at once.
+
+**FIFO, paper mode** --
+
+* *older -> newer* (source loaded before destination): the source is always
+  evicted first, so the chain never needs undoing; create it unrecorded.
+* *newer -> older*: the destination may be evicted while the source is still
+  resident, so the chain must be recorded in the destination's **single**
+  back-pointer slot ([2] 6.2, Fig. 6-3).  Slot empty -> record it.  Slot full
+  -> ``abort`` (don't chain) or ``replace`` (unchain the old source, record the
+  new one).
+* every FIFO chain decision costs ``fifo_chain_record`` cycles ("up to 24
+  additional cycles", [1] 2.3.3), whether or not the chain is recorded.
+* on eviction, if the block's back-pointer slot is occupied, unchain that one
+  source (``unchain`` cycles).  Its own outgoing chains disappear with it.
+
+**FIFO, unlimited mode** -- an idealized variant with a full reverse map (any
+number of incoming chains per block, never rejected), charging ``unchain`` per
+link.  Used only to measure what the one-slot restriction costs.
+
+**Returns / indirect jumps** always enter the manager and are never chained
+([2] 4.1.2).  With ``indirect_prescreen`` each indirect site remembers up to 3
+recent targets ([1] 2.3.3); a match costs 3 cycles ([2] 7.1.5).
 """
 from __future__ import annotations
 
@@ -144,7 +163,8 @@ class ChainingManager(CacheManager):
                 st.unchains += 1
         # its own outgoing chains disappear with it
         self.chains.pop(cb, None)
-        # stale records w/ it as src (shouldn't happen under FIFO, just in case)
+        # records naming it as a source are stale now (can't happen under FIFO order,
+        # since a recorded source is always newer than its destination; kept for safety)
         for d in self.recorded_as_src.pop(cb, ()):
             if self.backptr.get(d) == cb:
                 del self.backptr[d]
