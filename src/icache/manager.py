@@ -51,7 +51,7 @@ class CacheManager:
             self.policy.on_hit(dst)
             return True
         st.misses += 1
-        if self.sram.full:
+        if self.sram.full:  # miss + full -> make room first
             victims = self.policy.choose_victims()
             if self.policy.evicts_all:
                 self.flush(victims)

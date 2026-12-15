@@ -52,7 +52,7 @@ def opt_misses(seq: np.ndarray, n_slots: int) -> tuple[int, int]:
             continue
         misses += 1
         if len(resident) >= n_slots:
-            while True:
+            while True:  # skip stale heap entries
                 negn, v = heapq.heappop(heap)
                 if resident.get(v) == -negn:
                     break

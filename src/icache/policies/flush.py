@@ -1,10 +1,4 @@
-"""Flush replacement: when the SRAM is full, evict every (non-pinned) block.
-
-Pinned runtime code is not part of the replaceable SRAM (SimConfig subtracts
-``runtime_reserved_bytes`` before creating slots), so "all resident blocks" is
-exactly "all non-pinned blocks".  The manager charges
-``flush_base + flush_per_entry * n_resident`` per flush (see cost.py).
-"""
+"""Flush replacement: SRAM full -> evict everything (pinned runtime isn't in the slots)."""
 from __future__ import annotations
 
 from .base import ReplacementPolicy

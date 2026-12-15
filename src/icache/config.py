@@ -66,9 +66,5 @@ class SimConfig:
         return d
 
     def key(self) -> str:
-        """Stable hash of everything that affects the simulated event counts.
-
-        The cost model is *not* part of the key: cycles are computed from event
-        counts afterwards, so changing a cost constant never needs a re-run.
-        """
+        """Hash of everything that changes event counts (cost model left out on purpose)."""
         return hashlib.sha1(json.dumps(self.as_row(), sort_keys=True).encode()).hexdigest()[:16]

@@ -1,10 +1,7 @@
-"""Trace-driven simulation driver.
+"""Trace-driven sim driver.
 
-``run(workload, cfg)`` walks the basic-block trace, expands each executed basic
-block into its cache blocks (plan 3.2), and sends every inter-cache-block
-transfer through the cache manager.  The same trace array is passed to every
-policy (including the hardware cache), so all policies see the same trimmed
-trace.
+run(): walk the BB trace, expand each BB into its cache blocks, send every
+CB->CB transfer to the mgr. all policies (incl. HW) get the same trace.
 """
 from __future__ import annotations
 
@@ -86,8 +83,7 @@ def _run_opt(w: Workload, part: Partition, cfg: SimConfig, t0: float) -> Result:
     """Belady/OPT on the software cache's block sequence (no chaining)."""
     if cfg.chaining:
         raise ValueError("OPT bound is defined without chaining")
-    # Run the normal (FIFO) simulation for the transfer/instruction counts, then
-    # replace the miss counts with OPT's.
+    # run FIFO for xfer/instr counts, then swap in OPT's misses
     stats = Stats()
     mgr = CacheManager(cfg.with_(policy="fifo"), part, make_policy("fifo"), stats)
     _drive(w, part, mgr, stats, cfg, False)
@@ -108,6 +104,7 @@ def _run_opt(w: Workload, part: Partition, cfg: SimConfig, t0: float) -> Result:
 
 def _drive(w: Workload, part: Partition, mgr: CacheManager, st: Stats, cfg: SimConfig,
            check: bool) -> None:
+    # plain lists, way faster than np indexing in the loop below
     arr = w.program.arrays()
     n_instr = arr["n_instr"].tolist()
     kind = arr["kind"].tolist()

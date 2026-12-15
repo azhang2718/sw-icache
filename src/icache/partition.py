@@ -64,7 +64,7 @@ def partition(program: Program, B: int) -> Partition:
         if k > 1:
             useful[f:f + k - 1] = B - 1
             jumps[f:f + k - 1] = 1
-        useful[f + k - 1] = int(n[i]) - (k - 1) * (B - 1)
+        useful[f + k - 1] = int(n[i]) - (k - 1) * (B - 1)  # last piece = leftover
         jumps[f + k - 1] = int(extra[i])
     if total and (useful < 1).any():  # pragma: no cover - guarded by n_pieces
         raise AssertionError("empty piece")

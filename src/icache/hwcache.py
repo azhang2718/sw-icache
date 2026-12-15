@@ -1,12 +1,7 @@
-"""Hardware I-cache baseline (plan 4.6).
+"""HW I-cache baseline (plan 4.6): set-assoc, LRU, defaults 2-way / 32 B lines ([1] 3.1).
 
-A standard set-associative cache with LRU replacement.  Defaults follow [1]
-3.1: 32 KB, 2-way, 32-byte (8-word) lines.  It caches the *original* code, so
-there is no manager, padding or inserted-jump overhead.
-
-For each executed basic block every line covering
-``[start_pc, start_pc + byte_len)`` is touched once.  Real traces have real
-addresses; synthetic workloads get a contiguous layout address per block.
+Caches the original code (no mgr, padding or inserted jmps). each executed BB
+touches every line it covers once.
 """
 from __future__ import annotations
 
@@ -35,15 +30,15 @@ class SetAssocCache:
         """Access one line address (byte address >> line_shift). Returns True on a hit."""
         self.accesses += 1
         s = self.sets[line & (self.n_sets - 1)]
-        tag = line >> 0  # full line address as tag (set bits included; harmless)
+        tag = line  # whole line addr as tag, simpler
         if tag in s:
-            if s[-1] != tag:
+            if s[-1] != tag:  # bump to MRU
                 s.remove(tag)
                 s.append(tag)
             return True
         self.misses += 1
         if len(s) >= self.assoc:
-            s.pop(0)
+            s.pop(0)  # evict LRU
         s.append(tag)
         return False
 

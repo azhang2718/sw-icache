@@ -11,7 +11,7 @@ class FIFOPolicy(ReplacementPolicy):
 
     def __init__(self) -> None:
         self.q: deque[int] = deque()
-        self.seq: dict[int, int] = {}
+        self.seq: dict[int, int] = {}  # cb -> load #, chaining uses this for old/new
         self._n = 0
 
     def on_load(self, cb: int) -> None:
