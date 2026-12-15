@@ -17,6 +17,12 @@ What it studies:
 
 ## Quick start
 
+Use a macOS or Linux terminal. On Windows, run `wsl` in PowerShell to open a
+Linux shell (requires WSL). In that shell, `cd` to the folder containing
+`Makefile`. You'll need `make` and Python 3.11+ (`python3` with `venv`).
+
+Run `make setup` once, then choose a command below. No activation is needed.
+
 ```bash
 make setup      # .venv with numpy, pandas, matplotlib, pytest, pyyaml
 make test       # 100+ unit tests, invariants and cross-checks
@@ -24,7 +30,7 @@ make all        # every sweep (resumable, parallel) + sensitivity + figures
 make plots      # only re-plot from results/*.csv
 ```
 
-One configuration:
+After setup, this example runs one configuration and prints its statistics as JSON.
 
 ```bash
 .venv/bin/python -m experiments.run_one --set policy=flush --set sram_bytes=2048 --set workload=mixed
@@ -33,6 +39,9 @@ One configuration:
 A full `make all` takes about 15 minutes on a 10-core laptop. A 10M-instruction
 FIFO run with chaining takes about 3 s, so the inner loop was not ported to
 Numba or C (plan 8.1 speed check).
+
+References like “plan 8.1” point to sections of the project plan, which isn't
+included in this repository. Section 8.1 covers the [main sweep](configs/sweeps/main.yaml).
 
 ## Repository layout
 
@@ -167,11 +176,21 @@ Pipeline, run in an Ubuntu 24.04 container (`tools/trace/Dockerfile`):
    `LOCAL_SCALE_FACTOR × 4`. That makes every run longer than the 10M window, so
    the steady-state loop dominates it (recorded in `traces/embench/BUILD_INFO.txt`).
 
-Reproduce it (Docker or [Colima](https://github.com/abiosoft/colima) on a Mac):
+Only trace capture requires Docker. Start Docker (or
+[Colima](https://github.com/abiosoft/colima) on a Mac) and use the same folder
+and shell as in [Quick start](#quick-start).
 
 ```bash
 make traces     # docker build + clone Embench + build + capture + normalize
-make all        # traces/embench/* are picked up by the sweeps automatically
+make all        # picks up traces/embench/* and skips runs already in results/*.csv
+```
+
+To match the reported scale factor of 4, replace `make traces` (default 1)
+with these two commands before running `make all`.
+
+```bash
+make trace-image
+docker run --rm -e GSF=4 -v "$PWD":/work -w /work sw-icache-trace tools/trace/capture_all.sh
 ```
 
 The pipeline's acceptance test is a hand-written RISC-V program
